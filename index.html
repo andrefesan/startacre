@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linha do Tempo - Programa START ACRE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        /* Cores institucionais */
+        :root {
+            --color-azul-principal: #0059a2;
+            --color-amarelo-destaque: #f9b208;
+            --color-verde-inovacao: #008530;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0059a2;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00447e;
+        }
+
+        /* Estilo do Accordion (details/summary) */
+        details summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details summary::-webkit-details-marker {
+            display: none;
+        }
+        details .summary-icon {
+            transition: transform 0.3s ease;
+        }
+        details[open] .summary-icon {
+            transform: rotate(45deg);
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            border-bottom: 1px dotted #0059a2;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 220px;
+            background-color: #334155;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 8px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -110px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .tooltip .tooltiptext::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #334155 transparent transparent transparent;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        /* Filtros */
+        .filter-events .module-content > div:not(.events) { display: none; }
+        .filter-costs .module-content > div:not(.costs) { display: none; }
+        .filter-participants .module-content > div:not(.participants) { display: none; }
+
+
+        /* Linha do tempo Vertical (Mobile First) */
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background-color: #cbd5e1;
+            border-radius: 2px;
+        }
+
+        .timeline-item {
+            position: relative;
+        }
+
+        .timeline-dot {
+            content: '';
+            position: absolute;
+            left: 20px;
+            top: 2.25rem;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 4px solid #f8fafc;
+            background-color: var(--color-azul-principal);
+            z-index: 1;
+        }
+
+        /* Linha do tempo Horizontal (Desktop) */
+        @media (min-width: 1024px) {
+            .timeline-container {
+                display: flex;
+                justify-content: center;
+            }
+            .timeline-container::before {
+                left: 50%;
+                top: 50px; /* Alinhar com o centro dos blocos */
+                height: 4px;
+                width: 100%;
+                bottom: auto;
+                transform: translateX(-50%);
+            }
+            .timeline-item {
+                width: 50%;
+                margin-bottom: 50px;
+            }
+            .timeline-dot {
+                top: 50px;
+                left: 50%;
+                transform: translateX(-50%);
+            }
+            .timeline-item:nth-child(odd) {
+                padding-right: 3rem;
+                align-self: flex-start;
+            }
+            .timeline-item:nth-child(even) {
+                padding-left: 3rem;
+                align-self: flex-end;
+            }
+            .timeline-item:nth-child(odd)::after {
+                content: '';
+                position: absolute;
+                right: -1px;
+                top: 50px;
+                width: 3rem;
+                height: 2px;
+                background-color: #cbd5e1;
+            }
+            .timeline-item:nth-child(even)::after {
+                content: '';
+                position: absolute;
+                left: 0;
+                top: 50px;
+                width: 3rem;
+                height: 2px;
+                background-color: #cbd5e1;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+
+    <!-- Cabeçalho Fixo -->
+    <header class="fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-sm shadow-md z-50">
+        <div class="container mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+            <h1 class="text-xl md:text-2xl font-bold" style="color: var(--color-azul-principal);">
+                Linha do Tempo – Programa START ACRE
+            </h1>
+            <div id="filters" class="flex items-center space-x-2 mt-2 sm:mt-0">
+                <span class="text-sm font-medium text-slate-600 hidden md:inline">Filtros:</span>
+                <button data-filter="all" class="filter-btn bg-blue-600 text-white px-3 py-1 text-sm rounded-full shadow-sm hover:bg-blue-700 transition-colors">Todos</button>
+                <button data-filter="events" class="filter-btn bg-slate-200 text-slate-700 px-3 py-1 text-sm rounded-full shadow-sm hover:bg-slate-300 transition-colors">Eventos</button>
+                <button data-filter="costs" class="filter-btn bg-slate-200 text-slate-700 px-3 py-1 text-sm rounded-full shadow-sm hover:bg-slate-300 transition-colors">Custos</button>
+                <button data-filter="participants" class="filter-btn bg-slate-200 text-slate-700 px-3 py-1 text-sm rounded-full shadow-sm hover:bg-slate-300 transition-colors">Participantes</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Aviso para Desktop -->
+    <div id="desktop-notice" class="hidden lg:flex fixed bottom-4 right-4 bg-slate-800 text-white text-sm p-3 rounded-lg shadow-lg z-50 items-center">
+        <p>Esta página foi aprimorada para visualização mobile.</p>
+        <button id="close-notice" class="ml-4 text-xl font-bold hover:text-slate-300">&times;</button>
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <main class="pt-28 pb-12">
+        <div id="timeline" class="container mx-auto px-4 relative lg:flex lg:flex-col timeline-container">
+            <!-- Os módulos da timeline serão inseridos aqui pelo JavaScript -->
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Ícones para cada tipo de atividade
+            const ICONS = {
+                preparacao: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-person-workspace" viewBox="0 0 16 16"><path d="M4 16s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1zm4-5.95a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/><path d="M2 1a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 1.5 14h.653a5.4 5.4 0 0 1 1.066-2H1V3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9h-2.219c.554.654.89 1.373 1.066 2h.653a1.5 1.5 0 0 0 1.5-1.5V3a2 2 0 0 0-2-2z"/></svg>`,
+                formacao: `🎓`,
+                ideacao: `💡`,
+                mentoria: `🧩`,
+                encerramento: `🏁`,
+                pitch: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-megaphone-fill" viewBox="0 0 16 16"><path d="M13 2.5a1.5 1.5 0 0 1 3 0v11a1.5 1.5 0 0 1-3 0zm-1 .724c-2.067.95-4.539 1.481-7 1.656v6.237a25 25 0 0 1 1.088.085c2.053.204 4.038.668 5.912 1.56V3.224z"/><path d="M4 0a.5.5 0 0 0-.5.5v15a.5.5 0 0 0 .5.5H5a.5.5 0 0 0 .5-.5V.5A.5.5 0 0 0 5 0z"/></svg>`,
+                incubacao: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-rocket-takeoff-fill" viewBox="0 0 16 16"><path d="M12.17 9.53c2.307-2.592 3.278-4.467 3.641-6.218.21-.992.21-2.008 0-2.935a.43.43 0 0 0-.435-.435c-.927 0-1.943.21-2.935.21-.925 0-1.943-.21-2.935-.21C6.01.15 4.135 1.12 1.63 3.42c-2.432 2.37-3.374 4.168-3.374 5.565 0 .88.24 1.742.686 2.558.446.816.99 1.521 2.028 2.827.236.29.48.564.734.823.242.25.49.48.74.692.27.23.553.435.848.618.28.17.57.313.87.427.31.118.63.21.956.278.35.07.71.114 1.076.124.39.01.79.006 1.19-.012.38-.018.77-.043 1.16-.078.4-.037.8-.082 1.2-.132.4-.05.79-.107 1.18-.172.39-.065.78-.138 1.16-.22.38-.082.75-.172 1.12-.272.36-.1.72-.208 1.06-.328.34-.12.67-.25.99-.39.32-.14.62-.29.92-.452.29-.16.57-.327.84-.504.27-.177.53-.362.78-.557.25-.195.49-.4.71-.61.23-.2.44-.41.63-.62.2-.2.38-.41.55-.62.17-.21.33-.42.48-.64.15-.22.29-.45.42-.68.13-.23.24-.47.35-.72.1-.25.2-.5.28-.75.08-.26.15-.52.2-.79.06-.27.1-.55.13-.83.04-.28.05-.57.06-.86.01-.29.01-.58 0-.87s-.02-.58-.05-.87a.43.43 0 0 0-.435-.435c-.927 0-1.943.21-2.935.21-.925 0-1.943-.21-2.935-.21-.925 0-1.943.21-2.935.21-.925 0-1.943-.21-2.935.21-.71 0-1.38.12-1.98.34C4.3.845 3.322 1.26 2.365 2.216 1.41 3.17 1.005 4.14.8 5.112.58 6.13.43 7.29.43 8.52c0 .99.1 1.94.28 2.82.18.88.43 1.68.74 2.4.31.72.68 1.35 1.1 1.88.42.53.88 1 1.36 1.36.48.36 1 .7 1.5 1 .5.3 1 .54 1.5.75.5.2 1 .38 1.5.52.5.14 1 .25 1.5.33.5.08 1 .13 1.5.15.5.02 1 .03 1.5.01.5-.02 1-.05 1.5-.1.5-.05 1-.12 1.4-.2.4-.08.9-.18 1.2-.3.4-.12.7-.26 1-.4.3-.14.6-.3.8-.48.2-.18.4-.38.6-.6s.3-.4.5-.6.3-.4.4-.6.2-.4.3-.6.2-.4.2-.6.1-.4.1-.6c0-.2.1-.4.1-.6.1-.2.1-.4.1-.6.1-.2.1-.4.1-.6s0-.4-.1-.6c-.1-.2-.1-.4-.1-.6s-.1-.4-.1-.6c-.1-.2-.1-.4-.2-.6s-.1-.4-.2-.6c-.1-.2-.2-.4-.3-.6s-.2-.4-.4-.6c-.1-.2-.3-.4-.4-.6s-.3-.4-.5-.6c-.2-.2-.4-.4-.6-.6s-.4-.3-.6-.5c-.2-.1-.4-.3-.6-.4-.2-.1-.4-.2-.6-.3-.2-.1-.4-.2-.6-.3-.2-.1-.4-.1-.6-.2-.2-.1-.4-.1-.6-.2-.2 0-.4-.1-.6-.1-.2 0-.4-.1-.6-.1-.2 0-.4 0-.6.1s-.4.1-.6.1-.4.1-.6.1-.4.1-.6.1c-.2 0-.4 0-.6-.1s-.4-.1-.6-.1-.4-.1-.6-.1c-.2 0-.4 0-.6.1s-.4.1-.6.1-.4.1-.6.1c-.2 0-.4 0-.6.1zm.18-12.72c.43-.42.9-.8 1.42-1.12.52-.32 1.08-.56 1.68-.7.6-.14 1.25-.2 1.94-.2.68 0 1.35.06 1.98.2.59.13 1.15.35 1.68.65.53.3 1 .64 1.42 1.08.42.44.78.94 1.08 1.5.3.56.52 1.18.65 1.88.13.7.19 1.45.19 2.28s-.06 1.58-.19 2.28c-.13.7-.35 1.32-.65 1.88-.3.56-.66 1.06-1.08 1.5-.42.44-.9.82-1.42 1.12-.53.3-1.09.55-1.68.68-.6.13-1.25.19-1.94.19-.68 0-1.35-.06-1.98-.19-.59-.13-1.15-.35-1.68-.65-.53-.3-1-.64-1.42-1.08-.42-.44-.78-.94-1.08-1.5-.3-.56-.52-1.18-.65-1.88-.13-.7-.19-1.45-.19-2.28s.06-1.58.19-2.28c.13-.7.35-1.32.65-1.88.3-.56.66-1.06 1.08-1.5z"/><path d="M5.205 11.41a.5.5 0 0 1 .583-.162l1.201.6c.27.135.585.135.855 0l1.201-.6a.5.5 0 0 1 .583.162l.243.485a.5.5 0 0 1-.162.583l-1.201.6a1.5 1.5 0 0 1-1.67 0l-1.201-.6a.5.5 0 0 1-.162-.583l.243-.485Z"/></svg>`,
+                estagio: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-building-check" viewBox="0 0 16 16"><path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7m1.679-4.493-1.335 2.226a.75.75 0 0 1-1.174.144l-.774-.773a.5.5 0 0 1 .708-.708l.547.548 1.17-1.951a.5.5 0 1 1 .858.514z"/><path d="M2 1a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6.5a.5.5 0 0 1-1 0V1H3v14h3v-2.5a.5.5 0 0 1 .5-.5H8v4H3a1 1 0 0 1-1-1z"/><path d="M4.5 2.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm-6 3a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm-6 3a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5zm3 0a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 1-.5-.5z"/></svg>`,
+            };
+
+            const timelineData = [
+                {
+                    id: 1,
+                    title: 'Preparação',
+                    icon: ICONS.preparacao,
+                    dates: 'Outubro/2025',
+                    summary: 'Reuniões de apresentação, nivelamento e planejamento com a equipe presencial e online.',
+                    events: [
+                        { day: '03/10', activity: 'Reunião de apresentação dos programas (Presencial e Online).', time: '1h30min' },
+                        { day: '10/10', activity: 'Nivelamento sobre metodologias ágeis (Presencial e Online).', time: '8 horas' },
+                        { day: '17/10', activity: 'Nivelamento de planejamentos e cronograma (Presencial e Online).', time: '8 horas' },
+                    ],
+                    participants: {
+                        count: '14 pessoas',
+                        details: '8 presenciais (Equipe fixa) e 6 online (Equipe de apoio).'
+                    },
+                    structure: 'Salas de reunião no SENAI Hub e ferramentas para conexão online.',
+                    costs: {
+                        total: 'R$ 1.760,00',
+                        subtotal: 'R$ 1.600,00',
+                        details: 'Remuneração da equipe pelas horas de planejamento.'
+                    }
+                },
+                {
+                    id: 2,
+                    title: 'Formação de Times',
+                    icon: ICONS.formacao,
+                    dates: 'Outubro–Novembro/2025',
+                    summary: 'Contato com escolas, palestras de incentivo e campanha para inscrição dos times.',
+                    events: [
+                        { day: '20/10', activity: 'Contato com 6 escolas (SENAI, SESI, 2 públicas, 2 particulares) e agendamento de reuniões.' },
+                        { day: '24/10', activity: 'Palestras nas escolas sobre empreendedorismo e startups.', time: '5 horas' },
+                        { day: '03-07/11', activity: 'Campanha de comunicação para arregimentação dos times e divulgação do edital.' },
+                        { day: '15/11', activity: 'Encerramento do período de inscrições.' },
+                    ],
+                    participants: {
+                        count: 'Alunos de 6 escolas',
+                        details: 'Equipe de divulgação, coordenação, diretores, professores e alunos.'
+                    },
+                    structure: 'Escolas parceiras, redes sociais e plataforma online para inscrições.',
+                    costs: {
+                        total: 'R$ 16.500,00',
+                        subtotal: 'R$ 15.000,00',
+                        details: 'Custo da campanha de divulgação e formação de times.'
+                    }
+                },
+                {
+                    id: 3,
+                    title: 'Levantamento de Dores',
+                    icon: ICONS.ideacao,
+                    dates: 'Novembro/2025',
+                    summary: 'Evento com empresários para mapear problemas reais do mercado através de metodologia participativa.',
+                    events: [
+                        { day: '03/11', activity: 'Início da campanha para cadastramento de empresas participantes.' },
+                        { day: '03-20/11', activity: 'Preparação do evento (equipe, infraestrutura, convites).' },
+                        { day: '17/11', activity: 'Envio de convites físicos para as empresas cadastradas.' },
+                        { day: '21/11', activity: 'Evento "Dores Reais" com empresários.', time: '19:30 - 21:30' },
+                    ],
+                    participants: {
+                        count: 'Cerca de 200 pessoas',
+                        details: 'Empresários locais, equipe de organização, apoio e palestrantes.'
+                    },
+                    structure: 'Auditório para 200 pessoas, som, telão, brunch, decoração e equipe de apoio.',
+                    costs: {
+                        total: 'R$ 23.100,00',
+                        subtotal: 'R$ 21.000,00',
+                        details: 'Brunch, equipe de apoio (recepcionistas, garçons, técnicos), e comunicação.'
+                    }
+                },
+                {
+                    id: 4,
+                    title: 'Ideathon',
+                    icon: ICONS.ideacao,
+                    dates: '12, 13 e 14 de Dezembro/2025',
+                    summary: 'Maratona de inovação de 3 dias para desenvolver soluções para as dores levantadas.',
+                    events: [
+                        { day: '12/12 (Sexta)', activity: 'Acolhimento, Estudo do Problema, Brainstorm e Ideação da Solução.', time: '08:00 - 19:30' },
+                        { day: '13/12 (Sábado)', activity: 'Modelagem de Negócios (Canvas), Prototipação e Mockup.', time: '07:30 - 19:30' },
+                        { day: '14/12 (Domingo)', activity: 'Elaboração do Pitch, Banca de Avaliadores, Resultados e Premiação.', time: '07:30 - 19:30' },
+                    ],
+                    participants: {
+                        count: '~140 pessoas',
+                        details: '120 alunos (24 times), 12 mentores, 3 jurados e equipe de staff.'
+                    },
+                    structure: 'Auditório, salas de apoio, "camping", iluminação, internet, kits de materiais e alimentação completa.',
+                    costs: {
+                        total: 'R$ 61.963,00',
+                        subtotal: 'R$ 56.330,00',
+                        details: 'Ajuda de custo para mentores e jurados, aluguel de equipamentos, materiais, camisetas e alimentação.'
+                    }
+                },
+                {
+                    id: 5,
+                    title: 'Mentorias',
+                    icon: ICONS.mentoria,
+                    dates: 'Janeiro–Fevereiro/2026',
+                    summary: 'Aperfeiçoamento técnico dos 12 times selecionados com mentores especialistas.',
+                    events: [
+                        { day: '15/01', activity: 'Mentoria Coletiva com todos os times.', time: '3 horas' },
+                        { day: '29/01', activity: 'Mentoria Individual.', time: '1 hora/time' },
+                        { day: '12/02', activity: 'Mentoria Individual.', time: '1 hora/time' },
+                        { day: '26/02', activity: 'Mentoria Individual.', time: '1 hora/time' },
+                    ],
+                    participants: {
+                        count: '66 pessoas',
+                        details: '60 alunos (12 times) e 6 mentores.'
+                    },
+                    structure: 'Auditório para mentorias coletivas, kits de materiais e coffee break.',
+                    costs: {
+                        total: 'R$ 10.670,00',
+                        subtotal: 'R$ 9.700,00',
+                        details: 'Remuneração dos mentores, materiais de apoio, alimentação e marketing.'
+                    }
+                },
+                {
+                    id: 6,
+                    title: 'Pitch Day',
+                    icon: ICONS.pitch,
+                    dates: 'Março/2026',
+                    summary: 'Grande evento final para apresentação das soluções a uma banca de jurados e ao público.',
+                     events: [
+                        { day: '20/03', time: '15:30', activity: 'Abertura com banda' },
+                        { day: '20/03', time: '16:15', activity: 'Palavra do Deputado José Adriano' },
+                        { day: '20/03', time: '16:30', activity: 'Início das apresentações de Pitchs' },
+                        { day: '20/03', time: '18:40', activity: 'Apuração e show' },
+                        { day: '20/03', time: '19:00', activity: 'Divulgação dos Resultados e Premiação' },
+                        { day: '20/03', time: '19:30', activity: 'Encerramento' },
+                    ],
+                    participants: {
+                        count: 'Público geral',
+                        details: 'Alunos finalistas, 9 jurados, equipe de staff, autoridades e comunidade.'
+                    },
+                    structure: 'Espaço de eventos (Via Verde Shopping), palco, telão, som, iluminação, banda e comunicação.',
+                    costs: {
+                        total: 'R$ 27.390,00',
+                        subtotal: 'R$ 24.900,00',
+                        details: 'Locação de estrutura de palco, som, luz, banda, jurados e premiação.'
+                    }
+                },
+                {
+                    id: 7,
+                    title: 'Incubação',
+                    icon: ICONS.incubacao,
+                    dates: 'Março–Junho/2026',
+                    summary: 'Acompanhamento técnico e bolsas de incentivo para os 5 times vencedores desenvolverem seus projetos.',
+                     events: [
+                        { day: 'Abril', activity: 'Encontros coletivos (2h) e individuais (4h/time).' },
+                        { day: 'Maio', activity: 'Encontros individuais (4h/time).' },
+                        { day: 'Junho', activity: 'Encontros individuais (5h/time).' },
+                    ],
+                    participants: {
+                        count: '35 pessoas',
+                        details: '25 alunos (5 times) e 10 consultores/mentores (Deputado e IFAC).'
+                    },
+                    structure: 'Salas e auditório do IFAC como parceiro.',
+                    costs: {
+                        total: 'R$ 74.580,00',
+                        subtotal: 'R$ 67.800,00',
+                        details: 'Bolsas para os participantes (R$ 40.000), remuneração de mentores e materiais.'
+                    }
+                },
+                 {
+                    id: 8,
+                    title: 'Café & Estágio Guiado',
+                    icon: ICONS.estagio,
+                    dates: 'Julho–Setembro/2026',
+                    summary: 'Evento de encerramento e oportunidade de estágio em empresas parceiras para 3 times.',
+                    events: [
+                        { day: '07/07', activity: 'Café com o Deputado: Evento de encerramento do 1º START ACRE.' },
+                        { day: 'Julho - Set.', activity: 'Estágio Guiado: 3 times em empresas parceiras, com acompanhamento de mentores.' },
+                    ],
+                    participants: {
+                        count: '15 alunos + convidados',
+                        details: '15 alunos (3 times) para o estágio, e todos os times do programa convidados para o café.'
+                    },
+                    structure: 'Estrutura para café da manhã, empresas parceiras para o estágio.',
+                    costs: {
+                        total: 'R$ 17.600,00',
+                        subtotal: 'R$ 16.000,00',
+                        details: 'Café da manhã, bolsas de estágio (R$ 9.000) e remuneração de mentores.'
+                    }
+                }
+            ];
+
+            const timelineContainer = document.getElementById('timeline');
+            
+            // Renderiza os módulos na página
+            timelineData.forEach((module, index) => {
+                const isFirst = index === 0;
+                const isLast = index === timelineData.length - 1;
+
+                const moduleElement = document.createElement('div');
+                moduleElement.className = 'timeline-item mb-8 lg:mb-0';
+                moduleElement.innerHTML = `
+                    <div class="timeline-dot"></div>
+                    <div class="ml-12 lg:ml-0">
+                        <details id="module-${module.id}" class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+                            <summary class="p-4 sm:p-6 flex justify-between items-center focus:outline-none focus:ring-2 focus:ring-offset-2" style="--tw-ring-color: var(--color-amarelo-destaque);">
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-3xl" style="color: var(--color-azul-principal);">${module.icon}</div>
+                                    <div>
+                                        <h2 class="text-lg sm:text-xl font-bold" style="color: var(--color-azul-principal);">${module.id}º Módulo – ${module.title}</h2>
+                                        <p class="text-sm font-medium text-slate-500">${module.dates}</p>
+                                        <p class="text-sm text-slate-600 mt-1 hidden sm:block">${module.summary}</p>
+                                    </div>
+                                </div>
+                                <div class="summary-icon text-2xl text-slate-500">+</div>
+                            </summary>
+                            <div class="module-content bg-slate-50 p-4 sm:p-6 border-t border-slate-200">
+                                
+                                <!-- Eventos -->
+                                <div class="events mb-6">
+                                    <h3 class="font-bold text-lg mb-3 flex items-center" style="color: var(--color-verde-inovacao);">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-calendar-check mr-2" viewBox="0 0 16 16"><path d="M10.854 7.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 1 1 .708-.708L7.5 9.793l2.646-2.647a.5.5 0 0 1 .708 0z"/><path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4z"/></svg>
+                                        Cronograma de Atividades
+                                    </h3>
+                                    <ul class="space-y-2">
+                                        ${module.events.map(event => `
+                                            <li class="flex items-start text-sm">
+                                                <span class="font-semibold text-slate-700 w-28 flex-shrink-0">${event.day}${event.time ? ` (${event.time})` : ''}:</span>
+                                                <span class="text-slate-600">${event.activity}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+
+                                <!-- Participantes -->
+                                <div class="participants mb-6">
+                                    <h3 class="font-bold text-lg mb-2 flex items-center" style="color: var(--color-verde-inovacao);">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-people-fill mr-2" viewBox="0 0 16 16"><path d="M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6m-5.784 6A2.24 2.24 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.3 6.3 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1zM4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/></svg>
+                                        Pessoas Envolvidas
+                                    </h3>
+                                    <p class="text-sm"><strong class="font-semibold text-slate-800">${module.participants.count}</strong> - ${module.participants.details}</p>
+                                </div>
+
+                                <!-- Estrutura -->
+                                <div class="events participants mb-6">
+                                     <h3 class="font-bold text-lg mb-2 flex items-center" style="color: var(--color-verde-inovacao);">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-diagram-3-fill mr-2" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 3.5A1.5 1.5 0 0 1 7.5 2h1A1.5 1.5 0 0 1 10 3.5v1A1.5 1.5 0 0 1 8.5 6v1H14a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0V8h-5v.5a.5.5 0 0 1-1 0v-1A.5.5 0 0 1 2 7h5.5V6A1.5 1.5 0 0 1 6 4.5zM8.5 5a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5zM3 11.5A1.5 1.5 0 0 1 4.5 10h1A1.5 1.5 0 0 1 7 11.5v1A1.5 1.5 0 0 1 5.5 14h-1A1.5 1.5 0 0 1 3 12.5zm1.5.5a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5zm4.5 0a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v1a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5zm1.5.5a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5z"/></svg>
+                                        Estrutura Necessária
+                                     </h3>
+                                     <p class="text-sm text-slate-600">${module.structure}</p>
+                                </div>
+                                
+                                <!-- Custos -->
+                                <div class="costs">
+                                    <h3 class="font-bold text-lg mb-2 flex items-center" style="color: var(--color-verde-inovacao);">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-cash-stack mr-2" viewBox="0 0 16 16"><path d="M1 3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1zm7 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/><path d="M0 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm3 0a2 2 0 0 1-2 2v4a2 2 0 0 1 2 2h10a2 2 0 0 1 2-2V7a2 2 0 0 1-2-2z"/></svg>
+                                        Custos Estimados
+                                    </h3>
+                                    <p class="text-sm text-slate-600">
+                                        Custo Total: 
+                                        <span class="font-bold text-lg" style="color: var(--color-azul-principal);">
+                                            <span class="tooltip">${module.costs.total}
+                                                <span class="tooltiptext">Subtotal: ${module.costs.subtotal} + 10% de contingência. ${module.costs.details}</span>
+                                            </span>
+                                        </span>
+                                    </p>
+                                </div>
+
+                                <!-- Navegação -->
+                                <div class="mt-6 flex justify-between">
+                                    <button ${isFirst ? 'disabled' : ''} data-nav="prev" data-target="${module.id}" class="nav-btn bg-slate-300 text-slate-800 px-4 py-2 rounded-md text-sm font-semibold hover:bg-slate-400 transition disabled:opacity-50 disabled:cursor-not-allowed">Anterior</button>
+                                    <button ${isLast ? 'disabled' : ''} data-nav="next" data-target="${module.id}" class="nav-btn bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Próximo</button>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                `;
+                timelineContainer.appendChild(moduleElement);
+            });
+
+            // Lógica de navegação
+            document.querySelectorAll('.nav-btn').forEach(button => {
+                button.addEventListener('click', () => {
+                    const direction = button.dataset.nav;
+                    const currentId = parseInt(button.dataset.target);
+                    const currentModule = document.getElementById(`module-${currentId}`);
+                    
+                    let targetId;
+                    if (direction === 'next') {
+                        targetId = currentId + 1;
+                    } else {
+                        targetId = currentId - 1;
+                    }
+
+                    const targetModule = document.getElementById(`module-${targetId}`);
+
+                    if (targetModule) {
+                        currentModule.removeAttribute('open');
+                        targetModule.setAttribute('open', '');
+                        targetModule.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            });
+
+            // Lógica de filtros
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            const timeline = document.getElementById('timeline');
+            
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    // Atualiza aparência dos botões
+                    filterButtons.forEach(btn => {
+                        btn.classList.remove('bg-blue-600', 'text-white');
+                        btn.classList.add('bg-slate-200', 'text-slate-700');
+                    });
+                    button.classList.add('bg-blue-600', 'text-white');
+                    button.classList.remove('bg-slate-200', 'text-slate-700');
+                    
+                    // Aplica a classe de filtro
+                    const filter = button.dataset.filter;
+                    timeline.className = timeline.className.replace(/filter-\w+/g, '').trim();
+                    if (filter !== 'all') {
+                        timeline.classList.add(`filter-${filter}`);
+                    }
+                });
+            });
+
+            // Lógica do aviso de desktop
+            document.getElementById('close-notice').addEventListener('click', () => {
+                document.getElementById('desktop-notice').style.display = 'none';
+            });
+        });
+    </script>
+
+</body>
+</html>
